@@ -1,0 +1,60 @@
+resources:
+  jobs:
+    pipeline_terremotos:
+      name: pipeline_terremotos
+      max_concurrent_runs: 1
+      parameters:
+        - name: ano
+          default: "2025"
+        - name: extrair
+          default: "nao"
+      tasks:
+        - task_key: bronze_usgs
+          notebook_task:
+            notebook_path: ../bronze_ingestao.py
+            base_parameters:
+              ano: "{{job.parameters.ano}}"
+              extrair: "{{job.parameters.extrair}}"
+              fonte: usgs
+          environment_key: serverless
+
+        - task_key: bronze_emsc
+          notebook_task:
+            notebook_path: ../bronze_ingestao.py
+            base_parameters:
+              ano: "{{job.parameters.ano}}"
+              extrair: "{{job.parameters.extrair}}"
+              fonte: emsc
+          environment_key: serverless
+
+        - task_key: silver_usgs
+          depends_on:
+            - task_key: bronze_usgs
+          notebook_task:
+            notebook_path: ../03_silver.py
+            base_parameters:
+              fonte: usgs
+          environment_key: serverless
+
+        - task_key: silver_emsc
+          depends_on:
+            - task_key: bronze_emsc
+            - task_key: silver_usgs
+          notebook_task:
+            notebook_path: ../03_silver.py
+            base_parameters:
+              fonte: emsc
+          environment_key: serverless
+
+        - task_key: gold
+          depends_on:
+            - task_key: silver_emsc
+          notebook_task:
+            notebook_path: ../04_gold.py
+          environment_key: serverless
+      environments:
+        - environment_key: serverless
+          spec:
+            environment_version: "6"
+            dependencies:
+              - requests
