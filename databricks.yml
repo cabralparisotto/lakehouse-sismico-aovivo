@@ -1,0 +1,10 @@
+bundle:
+  name: lakehouse-sismico
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    default: true
+    mode: development
